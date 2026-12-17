@@ -2,128 +2,307 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>dPCR Field Applications Dashboard</title>
+    <title>dPCR FAS Performance & Impact Dashboard</title>
 
     <link rel="stylesheet" href="style.css">
+
+    <style>
+        :root {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #003b5c;
+            background: #f3f7f9;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+        }
+
+        main {
+            max-width: 1240px;
+            margin: auto;
+            padding: 22px 24px 60px;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin: 0 0 8px;
+        }
+
+        h2 {
+            font-size: 23px;
+            margin: 34px 0 4px;
+        }
+
+        p.subtitle {
+            color: #56748a;
+            font-size: 13px;
+            margin: 0 0 12px;
+        }
+
+        /* FILTER PANELS */
+
+        .filter-panel {
+            background: white;
+            border: 1px solid #d2e0e8;
+            border-radius: 12px;
+            padding: 17px;
+            margin: 0 0 20px;
+            box-shadow: 0 5px 13px #002d4c12;
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(190px, 1fr));
+            gap: 14px;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 7px;
+        }
+
+        .filter-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d0dce5;
+            border-radius: 6px;
+            background: white;
+            color: #163b54;
+        }
+
+        /* KPI CARDS */
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(185px, 1fr));
+            gap: 16px;
+            margin: 22px 0 28px;
+        }
+
+        .kpi-card {
+            min-height: 128px;
+            border: 1px solid #d6e3eb;
+            border-top: 4px solid #1382a2;
+            background: white;
+            border-radius: 11px;
+            padding: 17px 18px;
+            box-shadow: 0 5px 14px #00334d13;
+        }
+
+        .kpi-card.green {
+            border-top-color: #60b347;
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            color: #46657a;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 28px;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+            margin-top: 12px;
+            color: #003b5c;
+        }
+
+        /* INFORMATION TOOLTIPS */
+
+        .info-wrap {
+            position: relative;
+            display: inline-flex;
+        }
+
+        .info-button {
+            border: 1px solid #8ca9ba;
+            border-radius: 50%;
+            background: #edf6fb;
+            color: #003b5c;
+            font-size: 12px;
+            font-weight: bold;
+            width: 19px;
+            height: 19px;
+            cursor: help;
+            line-height: 1;
+            padding: 0;
+        }
+
+        .info-button:focus-visible {
+            outline: 3px solid #f2b63f;
+            outline-offset: 2px;
+        }
+
+        .info-tooltip {
+            display: none;
+            position: absolute;
+            z-index: 30;
+            left: 0;
+            top: 26px;
+            width: min(290px, calc(100vw - 65px));
+            background: #073a56;
+            color: white;
+            padding: 12px 14px;
+            border-radius: 8px;
+            box-shadow: 0 8px 25px #001f35aa;
+            text-transform: none;
+            letter-spacing: normal;
+            font-size: 13px;
+            font-weight: normal;
+            line-height: 1.5;
+        }
+
+        .info-wrap:hover .info-tooltip,
+        .info-wrap:focus-within .info-tooltip,
+        .info-wrap.open .info-tooltip {
+            display: block;
+        }
+
+        .info-tooltip strong {
+            color: #b9eafa;
+        }
+
+        /* LOGIN SCREEN */
+
+        #login-screen {
+            max-width: 410px;
+            margin: 12vh auto;
+            background: white;
+            border: 1px solid #d6e3eb;
+            padding: 28px;
+            border-radius: 12px;
+        }
+
+        #login-screen input {
+            width: 100%;
+            padding: 12px;
+            margin: 12px 0;
+        }
+
+        #login-screen button[type="submit"] {
+            background: #006a8e;
+            color: white;
+            padding: 10px 18px;
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        .status {
+            color: #8a2931;
+            font-size: 13px;
+        }
+
+        .section-note {
+            color: #56748a;
+            font-size: 12px;
+            margin-top: -10px;
+        }
+
+        /* MOBILE LAYOUT */
+
+        @media (max-width: 520px) {
+            main {
+                padding: 14px;
+            }
+
+            .kpi-value {
+                font-size: 25px;
+            }
+
+            .info-tooltip {
+                left: auto;
+                right: -15px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
     <!-- ================================= -->
-    <!-- PASSWORD LOGIN -->
+    <!-- PASSWORD LOGIN                    -->
     <!-- ================================= -->
 
-    <div id="login-screen" class="dashboard">
+    <section id="login-screen">
 
-        <header class="dashboard-header">
+        <h1>dPCR FAS Dashboard</h1>
 
-            <h1>dPCR Field Applications</h1>
+        <p>Enter your dashboard password.</p>
 
-            <h2>Performance & Impact Dashboard</h2>
+        <form id="login-form">
 
-            <p class="dashboard-tagline">
-                Enable Customers | Create Opportunities | Drive Growth
-            </p>
+            <label for="dashboard-password">
+                Password
+            </label>
 
-        </header>
+            <input
+                type="password"
+                id="dashboard-password"
+                required
+                autocomplete="current-password"
+            >
 
-        <section class="filter-panel">
-
-            <h2 class="section-title">
-                Dashboard Login
-            </h2>
-
-            <p>
-                Enter your password to access the dashboard.
-            </p>
-
-            <form id="login-form">
-
-                <div class="filter-group">
-
-                    <label for="dashboard-password">
-                        Password
-                    </label>
-
-                    <input
-                        type="password"
-                        id="dashboard-password"
-                        autocomplete="current-password"
-                        required
-                    >
-
-                </div>
-
-                <div
-                    class="filter-actions"
-                    style="margin-top: 16px;"
-                >
-
-                    <button
-                        type="submit"
-                        class="reset-button"
-                    >
-                        Sign In
-                    </button>
-
-                </div>
-
-            </form>
+            <button type="submit">
+                Sign in
+            </button>
 
             <p
                 id="login-error"
+                class="status"
                 role="alert"
                 hidden
-                style="color: #b91c1c; margin-top: 12px;"
-            >
-                Incorrect password.
-            </p>
+            ></p>
 
-        </section>
+        </form>
 
-    </div>
+    </section>
 
 
     <!-- ================================= -->
-    <!-- DASHBOARD CONTENT -->
+    <!-- MAIN DASHBOARD                    -->
     <!-- ================================= -->
 
-    <main
-        id="dashboard-content"
-        class="dashboard"
-        hidden
-    >
+    <main id="dashboard-content" hidden>
 
-        <!-- DASHBOARD HEADER -->
-
-        <header class="dashboard-header">
-
-            <h1>dPCR Field Applications</h1>
-
-            <h2>Performance & Impact Dashboard</h2>
-
-            <p class="dashboard-tagline">
-                Enable Customers | Create Opportunities | Drive Growth
-            </p>
-
-        </header>
+        <h1>
+            dPCR FAS Performance &amp; Impact Dashboard
+        </h1>
 
 
-        <!-- ================================= -->
-        <!-- COMMERCIAL IMPACT -->
-        <!-- ================================= -->
+        <!-- ============================= -->
+        <!-- COMMERCIAL IMPACT             -->
+        <!-- ============================= -->
 
-        <section>
+        <section aria-labelledby="commercial-heading">
 
-            <h2 class="section-title">
+            <h2 id="commercial-heading">
                 Commercial Impact
             </h2>
+
+            <p class="subtitle">
+                Salesforce opportunities supported by the dPCR FAS team
+            </p>
 
 
             <!-- SHARED OPPORTUNITY TYPE FILTER -->
@@ -139,19 +318,9 @@
                         </label>
 
                         <select id="opportunity-type-filter">
-
-                            <option value="all">
-                                All Opportunities
-                            </option>
-
-                            <option value="instrument">
-                                Instrument
-                            </option>
-
-                            <option value="consumable">
-                                Consumable
-                            </option>
-
+                            <option value="all">All Types</option>
+                            <option value="instrument">Instrument</option>
+                            <option value="consumable">Consumable</option>
                         </select>
 
                     </div>
@@ -161,246 +330,123 @@
             </div>
 
 
-            <!-- ================================= -->
-            <!-- CLOSED OPPORTUNITIES -->
-            <!-- ================================= -->
-
-            <section class="kpi-section">
-
-                <h2 class="section-title">
-                    Closed Opportunities
-                </h2>
-
-                <!-- CLOSED FILTERS -->
-
-                <div class="filter-panel">
-
-                    <div class="filter-grid">
-
-                        <div class="filter-group">
-
-                            <label for="closed-year-filter">
-                                Close Year
-                            </label>
-
-                            <select id="closed-year-filter">
-                                <option value="all">
-                                    All Years
-                                </option>
-                            </select>
-
-                        </div>
-
-                        <div class="filter-group">
-
-                            <label for="closed-quarter-filter">
-                                Close Quarter
-                            </label>
-
-                            <select id="closed-quarter-filter">
-
-                                <option value="all">
-                                    All Quarters
-                                </option>
-
-                                <option value="Q1">Q1</option>
-                                <option value="Q2">Q2</option>
-                                <option value="Q3">Q3</option>
-                                <option value="Q4">Q4</option>
-
-                            </select>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- CLOSED KPI CARDS -->
-
-                <div class="kpi-grid">
-
-                    <article class="kpi-card">
-
-                        <h3>Closed Opportunities</h3>
-
-                        <p
-                            id="closed-opportunity-count"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                    <article class="kpi-card">
-
-                        <h3>Enabled Revenue</h3>
-
-                        <p
-                            id="enabled-revenue"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                    <article class="kpi-card">
-
-                        <h3>WIN%</h3>
-
-                        <p
-                            id="win-rate"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                </div>
-
-            </section>
-
-
-            <!-- ================================= -->
-            <!-- OPEN OPPORTUNITIES -->
-            <!-- ================================= -->
-
-            <section
-                class="kpi-section"
-                style="margin-top: 36px;"
-            >
-
-                <h2 class="section-title">
-                    Open Opportunities
-                </h2>
-
-                <!-- OPEN FILTERS -->
-
-                <div class="filter-panel">
-
-                    <div class="filter-grid">
-
-                        <div class="filter-group">
-
-                            <label for="open-year-filter">
-                                Expected Close Year
-                            </label>
-
-                            <select id="open-year-filter">
-                                <option value="all">
-                                    All Years
-                                </option>
-                            </select>
-
-                        </div>
-
-                        <div class="filter-group">
-
-                            <label for="open-quarter-filter">
-                                Expected Close Quarter
-                            </label>
-
-                            <select id="open-quarter-filter">
-
-                                <option value="all">
-                                    All Quarters
-                                </option>
-
-                                <option value="Q1">Q1</option>
-                                <option value="Q2">Q2</option>
-                                <option value="Q3">Q3</option>
-                                <option value="Q4">Q4</option>
-
-                            </select>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- OPEN KPI CARDS -->
-
-                <div class="kpi-grid">
-
-                    <article class="kpi-card">
-
-                        <h3>Open Opportunities</h3>
-
-                        <p
-                            id="open-opportunity-count"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                    <article class="kpi-card">
-
-                        <h3>Open Pipeline</h3>
-
-                        <p
-                            id="open-pipeline"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                    <article class="kpi-card">
-
-                        <h3>Weighted Revenue</h3>
-
-                        <p
-                            id="weighted-revenue"
-                            class="kpi-value"
-                        >
-                            Loading...
-                        </p>
-
-                    </article>
-
-                </div>
-
-            </section>
-
-        </section>
-
-
-        <!-- ================================= -->
-        <!-- GROWTH CREATION -->
-        <!-- ================================= -->
-
-        <section
-            class="growth-creation-section"
-            style="margin-top: 40px;"
-        >
-
-            <h2 class="section-title">
-                Growth Creation
-            </h2>
-
-            <p class="dashboard-status">
-                FAS Lead Pass Program | Opportunities Originated by the dPCR FAS
-            </p>
-
-
-            <!-- ================================= -->
-            <!-- GROWTH CREATION FILTERS -->
-            <!-- ================================= -->
+            <!-- CLOSED OPPORTUNITY FILTERS -->
 
             <div class="filter-panel">
 
                 <div class="filter-grid">
 
-                    <!-- CREATED YEAR -->
+                    <div class="filter-group">
+
+                        <label for="closed-year-filter">
+                            Won/Lost Year
+                        </label>
+
+                        <select id="closed-year-filter">
+                            <option value="all">All Years</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="closed-quarter-filter">
+                            Won/Lost Quarter
+                        </label>
+
+                        <select id="closed-quarter-filter">
+                            <option value="all">All Quarters</option>
+                            <option>Q1</option>
+                            <option>Q2</option>
+                            <option>Q3</option>
+                            <option>Q4</option>
+                        </select>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- COMMERCIAL CLOSED KPI CARDS -->
+
+            <div
+                class="kpi-grid"
+                id="commercial-closed-cards"
+            ></div>
+
+
+            <!-- OPEN OPPORTUNITY FILTERS -->
+
+            <div class="filter-panel">
+
+                <div class="filter-grid">
+
+                    <div class="filter-group">
+
+                        <label for="open-year-filter">
+                            Expected Close Year
+                        </label>
+
+                        <select id="open-year-filter">
+                            <option value="all">All Years</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="open-quarter-filter">
+                            Expected Close Quarter
+                        </label>
+
+                        <select id="open-quarter-filter">
+                            <option value="all">All Quarters</option>
+                            <option>Q1</option>
+                            <option>Q2</option>
+                            <option>Q3</option>
+                            <option>Q4</option>
+                        </select>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- COMMERCIAL OPEN KPI CARDS -->
+
+            <div
+                class="kpi-grid"
+                id="commercial-open-cards"
+            ></div>
+
+        </section>
+
+
+        <!-- ============================= -->
+        <!-- GROWTH CREATION               -->
+        <!-- ============================= -->
+
+        <section aria-labelledby="growth-heading">
+
+            <h2 id="growth-heading">
+                Growth Creation
+            </h2>
+
+            <p class="subtitle">
+                FAS Lead Pass Program |
+                Opportunities Originated by the dPCR FAS
+            </p>
+
+
+            <!-- CREATED DATE FILTERS -->
+
+            <div class="filter-panel">
+
+                <div class="filter-grid">
 
                     <div class="filter-group">
 
@@ -409,15 +455,10 @@
                         </label>
 
                         <select id="growth-created-year-filter">
-                            <option value="all">
-                                All Years
-                            </option>
+                            <option value="all">All Years</option>
                         </select>
 
                     </div>
-
-
-                    <!-- CREATED QUARTER -->
 
                     <div class="filter-group">
 
@@ -426,22 +467,14 @@
                         </label>
 
                         <select id="growth-created-quarter-filter">
-
-                            <option value="all">
-                                All Quarters
-                            </option>
-
-                            <option value="Q1">Q1</option>
-                            <option value="Q2">Q2</option>
-                            <option value="Q3">Q3</option>
-                            <option value="Q4">Q4</option>
-
+                            <option value="all">All Quarters</option>
+                            <option>Q1</option>
+                            <option>Q2</option>
+                            <option>Q3</option>
+                            <option>Q4</option>
                         </select>
 
                     </div>
-
-
-                    <!-- OPPORTUNITY TYPE -->
 
                     <div class="filter-group">
 
@@ -450,23 +483,12 @@
                         </label>
 
                         <select id="growth-type-filter">
-
-                            <option value="all">
-                                All Types
-                            </option>
-
-                            <option value="instrument">
-                                Instrument
-                            </option>
-
-                            <option value="consumable">
-                                Consumable
-                            </option>
-
+                            <option value="all">All Types</option>
+                            <option value="instrument">Instrument</option>
+                            <option value="consumable">Consumable</option>
                             <option value="genomic service">
                                 Genomic Service
                             </option>
-
                         </select>
 
                     </div>
@@ -476,15 +498,11 @@
             </div>
 
 
-            <!-- ================================= -->
-            <!-- GROWTH CREATION OPEN FILTERS -->
-            <!-- ================================= -->
+            <!-- EXPECTED CLOSE DATE FILTERS -->
 
             <div class="filter-panel">
 
                 <div class="filter-grid">
-
-                    <!-- EXPECTED CLOSE YEAR -->
 
                     <div class="filter-group">
 
@@ -493,15 +511,10 @@
                         </label>
 
                         <select id="growth-open-year-filter">
-                            <option value="all">
-                                All Years
-                            </option>
+                            <option value="all">All Years</option>
                         </select>
 
                     </div>
-
-
-                    <!-- EXPECTED CLOSE QUARTER -->
 
                     <div class="filter-group">
 
@@ -510,16 +523,11 @@
                         </label>
 
                         <select id="growth-open-quarter-filter">
-
-                            <option value="all">
-                                All Quarters
-                            </option>
-
-                            <option value="Q1">Q1</option>
-                            <option value="Q2">Q2</option>
-                            <option value="Q3">Q3</option>
-                            <option value="Q4">Q4</option>
-
+                            <option value="all">All Quarters</option>
+                            <option>Q1</option>
+                            <option>Q2</option>
+                            <option>Q3</option>
+                            <option>Q4</option>
                         </select>
 
                     </div>
@@ -528,128 +536,104 @@
 
             </div>
 
-<!-- ================================= -->
-<!-- GROWTH CREATION WON/LOST FILTERS  -->
-<!-- ================================= -->
 
-<div class="filter-panel">
+            <!-- WON/LOST DATE FILTERS -->
 
-    <div class="filter-grid">
+            <div class="filter-panel">
 
-        <div class="filter-group">
+                <div class="filter-grid">
 
-            <label for="growth-closed-year-filter">
-                Won/Lost Year
-            </label>
+                    <div class="filter-group">
 
-            <select id="growth-closed-year-filter">
-                <option value="all">All Years</option>
-            </select>
+                        <label for="growth-closed-year-filter">
+                            Won/Lost Year
+                        </label>
 
-        </div>
+                        <select id="growth-closed-year-filter">
+                            <option value="all">All Years</option>
+                        </select>
 
-        <div class="filter-group">
+                    </div>
 
-            <label for="growth-closed-quarter-filter">
-                Won/Lost Quarter
-            </label>
+                    <div class="filter-group">
 
-            <select id="growth-closed-quarter-filter">
-                <option value="all">All Quarters</option>
-                <option value="Q1">Q1</option>
-                <option value="Q2">Q2</option>
-                <option value="Q3">Q3</option>
-                <option value="Q4">Q4</option>
-            </select>
+                        <label for="growth-closed-quarter-filter">
+                            Won/Lost Quarter
+                        </label>
 
-        </div>
+                        <select id="growth-closed-quarter-filter">
+                            <option value="all">All Quarters</option>
+                            <option>Q1</option>
+                            <option>Q2</option>
+                            <option>Q3</option>
+                            <option>Q4</option>
+                        </select>
 
-    </div>
+                    </div>
 
-</div>
-
-            <!-- ================================= -->
-            <!-- GROWTH CREATION KPI CARDS -->
-            <!-- ================================= -->
-
-            <div class="kpi-grid">
-
-                <!-- OPPORTUNITIES CREATED -->
-
-                <article class="kpi-card">
-
-                    <h3>Opportunities Created</h3>
-
-                    <p
-                        id="growth-opportunities-created"
-                        class="kpi-value"
-                    >
-                        Coming soon
-                    </p>
-
-                </article>
-
-
-                <!-- OPEN PIPELINE -->
-
-                <article class="kpi-card">
-
-                    <h3>Open Pipeline</h3>
-
-                    <p
-                        id="growth-open-pipeline"
-                        class="kpi-value"
-                    >
-                        Coming soon
-                    </p>
-
-                </article>
-
-
-                <!-- REVENUE WON -->
-
-                <article class="kpi-card">
-
-                    <h3>Revenue Won</h3>
-
-                    <p
-                        id="growth-revenue-won"
-                        class="kpi-value"
-                    >
-                        Coming soon
-                    </p>
-
-                </article>
-
-
-                <!-- CONVERSION RATE -->
-
-                <article class="kpi-card">
-
-                    <h3>Lead Pass Conversion Rate</h3>
-
-                    <p
-                        id="growth-conversion-rate"
-                        class="kpi-value"
-                    >
-                        Coming soon
-                    </p>
-
-                </article>
+                </div>
 
             </div>
 
+
+            <!-- ================================= -->
+            <!-- GROWTH CREATION KPI CARDS         -->
+            <!-- ================================= -->
+
+            <!--
+                The following five KPI cards are
+                generated by script.js:
+
+                1. Opportunities Created
+                2. Open Pipeline
+                3. Revenue Won
+                4. Lead Pass Conversion Rate
+                5. Opportunity Win Rate
+
+                Each card includes an information
+                tooltip with the calculation
+                definition and applicable filters.
+            -->
+
+            <div
+                class="kpi-grid"
+                id="growth-cards"
+            ></div>
+
+
+            <p class="section-note">
+
+                Lead Pass Conversion Rate is based on
+                the created cohort.
+
+                Opportunity Win Rate is based on
+                closed opportunities in the selected
+                Won/Lost period.
+
+            </p>
+
         </section>
+
+
+        <!-- ================================= -->
+        <!-- DASHBOARD STATUS                  -->
+        <!-- ================================= -->
+
+        <p
+            id="dashboard-status"
+            class="status"
+            role="status"
+            aria-live="polite"
+        ></p>
 
     </main>
 
 
     <!-- ================================= -->
-    <!-- DASHBOARD JAVASCRIPT -->
+    <!-- JAVASCRIPT                        -->
     <!-- ================================= -->
 
-    <script src="script.js"></script>
+    <script src="script.js" defer></script>
 
 </body>
-
 </html>
