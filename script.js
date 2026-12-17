@@ -1345,6 +1345,73 @@ const growthOpenStages = new Set([
     ...openStages,
     "po received"
 ]);
+// ========================================
+// GROWTH CREATION DATE FILTERS
+// ========================================
+
+let allGrowthOpportunities = [];
+
+function populateGrowthYearFilter(opportunities) {
+    const filter = document.getElementById(
+        "growth-created-year-filter"
+    );
+
+    if (!filter) return;
+
+    const years = [
+        ...new Set(
+            opportunities
+                .map(row => getDateInfo(row["Created Date"]))
+                .filter(date => date !== null)
+                .map(date => date.year)
+        )
+    ].sort((a, b) => a - b);
+
+    filter.innerHTML = '<option value="all">All Years</option>';
+
+    years.forEach(year => {
+        const option = document.createElement("option");
+        option.value = String(year);
+        option.textContent = String(year);
+        filter.appendChild(option);
+    });
+}
+
+function refreshGrowthCreatedCount() {
+    const year = document.getElementById(
+        "growth-created-year-filter"
+    )?.value || "all";
+
+    const quarter = document.getElementById(
+        "growth-created-quarter-filter"
+    )?.value || "all";
+
+    const type = document.getElementById(
+        "growth-type-filter"
+    )?.value || "all";
+
+    const filtered = allGrowthOpportunities.filter(row => {
+        const date = getDateInfo(row["Created Date"]);
+
+        return (
+            date !== null &&
+            (year === "all" || String(date.year) === year) &&
+            (quarter === "all" || date.quarter === quarter) &&
+            (type === "all" ||
+                getOpportunityType(row) === type)
+        );
+    });
+
+    setText(
+        "growth-opportunities-created",
+        filtered.length.toLocaleString("en-US")
+    );
+
+    console.log(
+        "Filtered Lead Pass Opportunities Created:",
+        filtered.length
+    );
+}
 
 async function loadGrowthCreationData() {
     try {
@@ -1414,7 +1481,20 @@ async function loadGrowthCreationData() {
         const opportunities = [
             ...uniqueOpportunities.values()
         ];
+allGrowthOpportunities = opportunities;
 
+populateGrowthYearFilter(allGrowthOpportunities);
+
+[
+    "growth-created-year-filter",
+    "growth-created-quarter-filter",
+    "growth-type-filter"
+].forEach(id => {
+    document.getElementById(id)?.addEventListener(
+        "change",
+        refreshGrowthCreatedCount
+    );
+});
         let openPipeline = 0;
         let revenueWon = 0;
         let wins = 0;
@@ -1463,7 +1543,9 @@ async function loadGrowthCreationData() {
             "growth-conversion-rate",
             conversionRate.toFixed(1) + "%"
         );
-
+        
+refreshGrowthCreatedCount();
+        
         console.log("--- GROWTH CREATION ---");
         console.log("Opportunities Created:", opportunities.length);
         console.log("Open Pipeline:", openPipeline);
