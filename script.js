@@ -1324,8 +1324,158 @@ function initializeDashboard() {
 
     // Load CSV only after password login.
     loadOpportunityData();
+    loadGrowthCreationData();
 }
 
+// ========================================
+// GROWTH CREATION
+// ========================================
+
+const growthFASTeam = new Set(
+    dpcrFASTeam.map(normalizeFASName)
+);
+
+const growthOpportunityTypes = new Set([
+    "instrument",
+    "consumable",
+    "genomic service"
+]);
+
+const growthOpenStages = new Set([
+    ...openStages,
+    "po received"
+]);
+
+async function loadGrowthCreationData() {
+    try {
+        const response = await fetch(
+            "./data/growth_creation.csv",
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Growth Creation CSV could not load: " +
+                response.status
+            );
+        }
+
+        const rows = parseCSV(
+            await response.text()
+        );
+
+        const requiredColumns = [
+            "Created By",
+            "Opportunity ID",
+            "Opportunity Type",
+            "Stage",
+            "Amount (converted)"
+        ];
+
+        if (rows.length === 0) {
+            throw new Error("Growth Creation CSV is empty.");
+        }
+
+        const missing = requiredColumns.filter(
+            column => !(column in rows[0])
+        );
+
+        if (missing.length > 0) {
+            throw new Error(
+                "Missing Growth Creation columns: " +
+                missing.join(", ")
+            );
+        }
+
+        const uniqueOpportunities = new Map();
+
+        rows.forEach(row => {
+            const id = String(
+                row["Opportunity ID"] || ""
+            ).trim();
+
+            const creator = normalizeFASName(
+                row["Created By"]
+            );
+
+            const type = String(
+                row["Opportunity Type"] || ""
+            ).trim().toLowerCase();
+
+            if (
+                id &&
+                growthFASTeam.has(creator) &&
+                growthOpportunityTypes.has(type)
+            ) {
+                uniqueOpportunities.set(id, row);
+            }
+        });
+
+        const opportunities = [
+            ...uniqueOpportunities.values()
+        ];
+
+        let openPipeline = 0;
+        let revenueWon = 0;
+        let wins = 0;
+        let losses = 0;
+
+        opportunities.forEach(row => {
+            const stage = normalizeStage(
+                row["Stage"]
+            );
+
+            const amount = parseNumber(
+                row["Amount (converted)"]
+            );
+
+            if (isWon(stage)) {
+                wins++;
+                revenueWon += amount;
+            } else if (isLost(stage)) {
+                losses++;
+            } else if (growthOpenStages.has(stage)) {
+                openPipeline += amount;
+            }
+        });
+
+        const conversionRate =
+            wins + losses > 0
+                ? (wins / (wins + losses)) * 100
+                : 0;
+
+        setText(
+            "growth-opportunities-created",
+            opportunities.length.toLocaleString("en-US")
+        );
+
+        setText(
+            "growth-open-pipeline",
+            formatCurrency(openPipeline)
+        );
+
+        setText(
+            "growth-revenue-won",
+            formatCurrency(revenueWon)
+        );
+
+        setText(
+            "growth-conversion-rate",
+            conversionRate.toFixed(1) + "%"
+        );
+
+        console.log("--- GROWTH CREATION ---");
+        console.log("Opportunities Created:", opportunities.length);
+        console.log("Open Pipeline:", openPipeline);
+        console.log("Revenue Won:", revenueWon);
+        console.log("Wins:", wins);
+        console.log("Losses:", losses);
+        console.log("Conversion Rate:", conversionRate);
+
+    } catch (error) {
+        console.error("Growth Creation error:", error);
+    }
+}
 // ========================================
 // START LOGIN ONLY
 // ========================================
