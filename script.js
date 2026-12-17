@@ -1,279 +1,53 @@
+"use strict";
+
 // ========================================
 // dPCR FAS PERFORMANCE & IMPACT DASHBOARD
 // ========================================
 
-let allOpportunities = [];
-let allGrowthOpportunities = [];
-let dashboardInitialized = false;
-
-
-// ========================================
-// TEMPORARY PASSWORD LOGIN
-// ========================================
-
 // IMPORTANT:
-// This is a client-side password gate.
-// It does NOT securely protect CSV files
-// hosted on public GitHub Pages.
+// This client-side password gate does not
+// securely protect CSV files hosted on
+// public GitHub Pages.
 
-const DASHBOARD_PASSWORD_HASH =
+const PASSWORD_HASH =
     "7559cf768e8ae8ec47c9260a786c244ea1455177e4a359d755b946ef0a4a26a6";
 
-
-async function sha256(text) {
-    const data = new TextEncoder().encode(text);
-
-    const hashBuffer = await crypto.subtle.digest(
-        "SHA-256",
-        data
-    );
-
-    return [...new Uint8Array(hashBuffer)]
-        .map(byte =>
-            byte.toString(16).padStart(2, "0")
-        )
-        .join("");
-}
-
-
-async function handleLogin(event) {
-    event.preventDefault();
-
-    const passwordInput =
-        document.getElementById("dashboard-password");
-
-    const loginError =
-        document.getElementById("login-error");
-
-    const loginScreen =
-        document.getElementById("login-screen");
-
-    const dashboardContent =
-        document.getElementById("dashboard-content");
-
-    if (
-        !passwordInput ||
-        !loginScreen ||
-        !dashboardContent
-    ) {
-        console.error(
-            "Login elements are missing from index.html."
-        );
-        return;
-    }
-
-    try {
-        const enteredHash = await sha256(
-            passwordInput.value
-        );
-
-        passwordInput.value = "";
-
-        if (enteredHash === DASHBOARD_PASSWORD_HASH) {
-            if (loginError) {
-                loginError.hidden = true;
-            }
-
-            loginScreen.hidden = true;
-            dashboardContent.hidden = false;
-
-            if (!dashboardInitialized) {
-                dashboardInitialized = true;
-                initializeDashboard();
-            }
-        } else {
-            if (loginError) {
-                loginError.textContent =
-                    "Incorrect password.";
-                loginError.hidden = false;
-            }
-
-            passwordInput.focus();
-        }
-
-    } catch (error) {
-        console.error("Login error:", error);
-
-        if (loginError) {
-            loginError.textContent =
-                "Unable to verify password.";
-            loginError.hidden = false;
-        }
-    }
-}
-
-
-function initializeLogin() {
-    const loginForm =
-        document.getElementById("login-form");
-
-    if (!loginForm) {
-        console.error(
-            "Login form is missing from index.html."
-        );
-        return;
-    }
-
-    loginForm.addEventListener(
-        "submit",
-        handleLogin
-    );
-}
+let commercial = [];
+let growth = [];
 
 
 // ========================================
 // FAS TEAM DEFINITIONS
 // ========================================
 
-const dpcrFASTeam = [
-    "Yotam Blech-Hermoni",
-    "Zacharia Belgacem",
-    "Daniel Yu",
-    "Julia Adams",
-    "Michael Busche",
-    "Nicole Rubin Romero"
-];
-
-const foundationFASTeam = [
-    "Anna Babushkina",
-    "Ashley Adler",
-    "Drew Allen",
-    "Frank Fischinger",
-    "Joanna Plunkitt",
-    "Megan Gallagher",
-    "Sim Winitz",
-    "Yan Ouyang",
-    "Amanda Gonzalez",
-    "Saliha Majdoul"
-];
-
-
-// ========================================
-// NAME NORMALIZATION
-// ========================================
-
-function normalizeFASName(name) {
-    return String(name || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[-–—]/g, " ")
-        .replace(/\s+/g, " ");
-}
-
-
-const dpcrFASNames = new Set(
-    dpcrFASTeam.map(normalizeFASName)
-);
-
-const foundationFASNames = new Set(
-    foundationFASTeam.map(normalizeFASName)
-);
-
-
-function isDpcrFAS(name) {
-    return dpcrFASNames.has(
-        normalizeFASName(name)
-    );
-}
-
-
-function isFoundationFAS(name) {
-    return foundationFASNames.has(
-        normalizeFASName(name)
-    );
-}
-
-
-// ========================================
-// QIACUITY INSTRUMENTS
-// ========================================
-
-const qiacuityInstruments = new Set([
-    "qiacuity one, 2-plex",
-    "qiacuity one, 5-plex",
-    "qiacuity four",
-    "qiacuity eight",
-    "qiacuitydx"
+const dpcr = new Set([
+    "yotam blech hermoni",
+    "zacharia belgacem",
+    "daniel yu",
+    "julia adams",
+    "michael busche",
+    "nicole rubin romero"
 ]);
 
-
-function isQIAcuity(instrumentType) {
-    return qiacuityInstruments.has(
-        String(instrumentType || "")
-            .trim()
-            .toLowerCase()
-    );
-}
-
-
-// ========================================
-// OPPORTUNITY TYPES
-// ========================================
-
-function getOpportunityType(row) {
-    return String(
-        row["Opportunity Type"] || ""
-    ).trim().toLowerCase();
-}
-
-
-// Commercial Impact:
-// Instrument and Consumable only.
-
-function isValidCommercialType(row) {
-    const type = getOpportunityType(row);
-
-    return (
-        type === "instrument" ||
-        type === "consumable"
-    );
-}
-
-
-// Growth Creation:
-// Instrument, Consumable, Genomic Service.
-
-const growthOpportunityTypes = new Set([
-    "instrument",
-    "consumable",
-    "genomic service"
+const foundation = new Set([
+    "anna babushkina",
+    "ashley adler",
+    "drew allen",
+    "frank fischinger",
+    "joanna plunkitt",
+    "megan gallagher",
+    "sim winitz",
+    "yan ouyang",
+    "amanda gonzalez",
+    "saliha majdoul"
 ]);
-
-
-function isValidGrowthType(row) {
-    return growthOpportunityTypes.has(
-        getOpportunityType(row)
-    );
-}
 
 
 // ========================================
 // COMMERCIAL IMPACT EXCLUSIONS
 // ========================================
 
-// Case-sensitive uppercase DNC only.
-
-function isDNC(subject) {
-    return String(subject || "").includes("DNC");
-}
-
-
-// Exclude Pre- and pre-.
-
-function isPreSalesActivity(subject) {
-    const value = String(subject || "");
-
-    return (
-        value.includes("Pre-") ||
-        value.includes("pre-")
-    );
-}
-
-
-// These Reason exclusions apply ONLY
-// to Commercial Impact.
-
-const excludedReasons = new Set([
+const exclusions = new Set([
     "Business Closure",
     "Business Closure or Contact Lost",
     "Lost or No Funding",
@@ -281,43 +55,9 @@ const excludedReasons = new Set([
 ]);
 
 
-function isExcludedReason(reason) {
-    return excludedReasons.has(
-        String(reason || "").trim()
-    );
-}
-
-
 // ========================================
-// OPPORTUNITY STAGES
+// OPEN OPPORTUNITY STAGES
 // ========================================
-
-function normalizeStage(stage) {
-    return String(stage || "")
-        .trim()
-        .toLowerCase();
-}
-
-
-function isWon(stage) {
-    const value = normalizeStage(stage);
-
-    return (
-        value === "order" ||
-        value === "order partially won"
-    );
-}
-
-
-function isLost(stage) {
-    return normalizeStage(stage) === "lost";
-}
-
-
-function isClosed(stage) {
-    return isWon(stage) || isLost(stage);
-}
-
 
 const openStages = new Set([
     "universe",
@@ -329,26 +69,118 @@ const openStages = new Set([
 ]);
 
 
-function isOpen(stage) {
-    return openStages.has(
-        normalizeStage(stage)
-    );
-}
+// ========================================
+// QIACUITY INSTRUMENTS
+// ========================================
 
-
-// Growth Creation additionally treats
-// PO received as Open.
-
-const growthOpenStages = new Set([
-    ...openStages,
-    "po received"
+const qiacuity = new Set([
+    "qiacuity one, 2-plex",
+    "qiacuity one, 5-plex",
+    "qiacuity four",
+    "qiacuity eight",
+    "qiacuitydx"
 ]);
 
 
-function isGrowthOpen(stage) {
-    return growthOpenStages.has(
-        normalizeStage(stage)
+// ========================================
+// GENERAL HELPERS
+// ========================================
+
+const el = id =>
+    document.getElementById(id);
+
+
+const norm = value =>
+    String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[-–—]/g, " ")
+        .replace(/\s+/g, " ");
+
+
+const stage = value =>
+    String(value || "")
+        .trim()
+        .toLowerCase();
+
+
+const won = value =>
+    [
+        "order",
+        "order partially won"
+    ].includes(stage(value));
+
+
+const lost = value =>
+    stage(value) === "lost";
+
+
+const closed = value =>
+    won(value) || lost(value);
+
+
+const opened = value =>
+    openStages.has(stage(value));
+
+
+const growthOpen = value =>
+    opened(value) ||
+    stage(value) === "po received";
+
+
+const type = row =>
+    String(row["Opportunity Type"] || "")
+        .trim()
+        .toLowerCase();
+
+
+// ========================================
+// NUMBER HELPERS
+// ========================================
+
+function number(value) {
+
+    const original = String(value ?? "").trim();
+
+    const cleaned = original.replace(
+        /USD|[$,\s()]/g,
+        ""
     );
+
+    const parsed = Number(cleaned);
+
+    if (!Number.isFinite(parsed)) {
+        return 0;
+    }
+
+    return original.startsWith("(")
+        ? -parsed
+        : parsed;
+}
+
+
+function money(value) {
+
+    return new Intl.NumberFormat(
+        "en-US",
+        {
+            style: "currency",
+            currency: "USD",
+            maximumFractionDigits: 0
+        }
+    ).format(value);
+}
+
+
+function count(value) {
+
+    return value.toLocaleString("en-US");
+}
+
+
+function pct(value) {
+
+    return value.toFixed(1) + "%";
 }
 
 
@@ -356,37 +188,37 @@ function isGrowthOpen(stage) {
 // DATE HELPERS
 // ========================================
 
-function getDateInfo(dateValue) {
-    if (!dateValue) {
-        return null;
-    }
+function dateInfo(value) {
 
-    const value = String(dateValue).trim();
+    const text = String(value || "").trim();
+
+    let match = text.match(
+        /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/
+    );
 
     let year;
     let month;
     let day;
 
-    const usMatch = value.match(
-        /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/
-    );
+    if (match) {
 
-    const isoMatch = value.match(
-        /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]|$)/
-    );
-
-    if (usMatch) {
-        month = Number(usMatch[1]);
-        day = Number(usMatch[2]);
-        year = Number(usMatch[3]);
-
-    } else if (isoMatch) {
-        year = Number(isoMatch[1]);
-        month = Number(isoMatch[2]);
-        day = Number(isoMatch[3]);
+        month = Number(match[1]);
+        day = Number(match[2]);
+        year = Number(match[3]);
 
     } else {
-        return null;
+
+        match = text.match(
+            /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T|\s|$)/
+        );
+
+        if (!match) {
+            return null;
+        }
+
+        year = Number(match[1]);
+        month = Number(match[2]);
+        day = Number(match[3]);
     }
 
     const date = new Date(0);
@@ -396,8 +228,6 @@ function getDateInfo(dateValue) {
         month - 1,
         day
     );
-
-    date.setHours(0, 0, 0, 0);
 
     if (
         date.getFullYear() !== year ||
@@ -409,95 +239,9 @@ function getDateInfo(dateValue) {
 
     return {
         year,
-        month,
-        day,
         quarter: "Q" + Math.ceil(month / 3),
-        timestamp: date.getTime()
+        time: date.getTime()
     };
-}
-
-
-// ========================================
-// COMMERCIAL REPORTING DATE
-// ========================================
-
-// Closed:
-// Opportunity Won/Lost Date
-// Fallback: Close Date
-//
-// Open:
-// Close Date
-
-function getCommercialDateInfo(row) {
-    const stage = row["Opportunity Stage"];
-
-    if (isClosed(stage)) {
-        return (
-            getDateInfo(
-                row["Opportunity Won/Lost Date"]
-            ) ||
-            getDateInfo(
-                row["Close Date"]
-            )
-        );
-    }
-
-    if (isOpen(stage)) {
-        return getDateInfo(
-            row["Close Date"]
-        );
-    }
-
-    return null;
-}
-
-
-// ========================================
-// NUMBER HELPERS
-// ========================================
-
-function parseNumber(value) {
-    if (
-        value === null ||
-        value === undefined ||
-        value === ""
-    ) {
-        return 0;
-    }
-
-    const originalValue = String(value).trim();
-
-    const isNegative =
-        originalValue.startsWith("(") &&
-        originalValue.endsWith(")");
-
-    const cleanedValue = originalValue.replace(
-        /USD|[$,\s()]/g,
-        ""
-    );
-
-    const number = Number(cleanedValue);
-
-    if (!Number.isFinite(number)) {
-        return 0;
-    }
-
-    return isNegative ? -number : number;
-}
-
-
-const currencyFormatter = new Intl.NumberFormat(
-    "en-US",
-    {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }
-);
-
-
-function formatCurrency(value) {
-    return currencyFormatter.format(value);
 }
 
 
@@ -505,52 +249,59 @@ function formatCurrency(value) {
 // CSV PARSER
 // ========================================
 
-function parseCSVRows(csvText) {
+function parseCSV(text) {
+
     const rows = [];
 
     let row = [];
-    let value = "";
-    let insideQuotes = false;
+    let cell = "";
+    let quoted = false;
 
-    for (let i = 0; i < csvText.length; i++) {
-        const character = csvText[i];
-        const nextCharacter = csvText[i + 1];
+    for (let i = 0; i < text.length; i++) {
+
+        const character = text[i];
 
         if (character === '"') {
+
             if (
-                insideQuotes &&
-                nextCharacter === '"'
+                quoted &&
+                text[i + 1] === '"'
             ) {
-                value += '"';
+                cell += '"';
                 i++;
             } else {
-                insideQuotes = !insideQuotes;
+                quoted = !quoted;
             }
 
         } else if (
             character === "," &&
-            !insideQuotes
+            !quoted
         ) {
-            row.push(value);
-            value = "";
+
+            row.push(cell);
+            cell = "";
 
         } else if (
-            (character === "\n" || character === "\r") &&
-            !insideQuotes
+            (
+                character === "\n" ||
+                character === "\r"
+            ) &&
+            !quoted
         ) {
+
             if (
                 character === "\r" &&
-                nextCharacter === "\n"
+                text[i + 1] === "\n"
             ) {
                 i++;
             }
 
-            row.push(value);
-            value = "";
+            row.push(cell);
+            cell = "";
 
             if (
-                row.some(cell =>
-                    String(cell).trim() !== ""
+                row.some(value =>
+                    value.trim()
                 )
             ) {
                 rows.push(row);
@@ -559,264 +310,189 @@ function parseCSVRows(csvText) {
             row = [];
 
         } else {
-            value += character;
+
+            cell += character;
         }
     }
 
-    if (insideQuotes) {
+    if (quoted) {
         throw new Error(
-            "CSV contains an unclosed quoted field."
+            "Unclosed CSV quote."
         );
     }
 
-    row.push(value);
+    row.push(cell);
 
     if (
-        row.some(cell =>
-            String(cell).trim() !== ""
+        row.some(value =>
+            value.trim()
         )
     ) {
         rows.push(row);
+    }
+
+    if (!rows.length) {
+        return [];
+    }
+
+    const headers = rows.shift().map(
+        (value, index) =>
+            index
+                ? value.trim()
+                : value.replace(
+                    /^\uFEFF/,
+                    ""
+                ).trim()
+    );
+
+    return rows.map(values =>
+        Object.fromEntries(
+            headers.map(
+                (header, index) => [
+                    header,
+                    (values[index] || "").trim()
+                ]
+            )
+        )
+    );
+}
+
+
+// ========================================
+// LOAD CSV FILE
+// ========================================
+
+async function loadCSV(path, requiredColumns) {
+
+    const response = await fetch(
+        path,
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+
+        throw new Error(
+            path + ": HTTP " + response.status
+        );
+    }
+
+    const rows = parseCSV(
+        await response.text()
+    );
+
+    if (!rows.length) {
+
+        throw new Error(
+            path + " is empty."
+        );
+    }
+
+    const missing = requiredColumns.filter(
+        column =>
+            !(column in rows[0])
+    );
+
+    if (missing.length) {
+
+        throw new Error(
+            path +
+            " missing: " +
+            missing.join(", ")
+        );
     }
 
     return rows;
 }
 
 
-function parseCSV(csvText) {
-    const rows = parseCSVRows(csvText);
-
-    if (rows.length === 0) {
-        return [];
-    }
-
-    const headers = rows[0].map(
-        (header, index) => {
-            let cleanedHeader = String(header).trim();
-
-            if (index === 0) {
-                cleanedHeader = cleanedHeader.replace(
-                    /^\uFEFF/,
-                    ""
-                );
-            }
-
-            return cleanedHeader;
-        }
-    );
-
-    return rows.slice(1).map(values => {
-        const opportunity = {};
-
-        headers.forEach((header, index) => {
-            opportunity[header] =
-                values[index] !== undefined
-                    ? String(values[index]).trim()
-                    : "";
-        });
-
-        return opportunity;
-    });
-}
-
-
 // ========================================
-// GENERAL DISPLAY HELPERS
+// FILTER HELPERS
 // ========================================
 
-function setText(id, text) {
-    const element = document.getElementById(id);
+function selected(id) {
 
-    if (!element) {
-        throw new Error(
-            "Missing element in index.html: " + id
-        );
-    }
-
-    element.textContent = text;
+    return el(id).value;
 }
 
 
-function getSelectValue(id) {
-    const element = document.getElementById(id);
-
-    return element ? element.value : "all";
-}
-
-
-function matchesPeriod(
-    dateInfo,
-    selectedYear,
-    selectedQuarter
+function period(
+    date,
+    yearId,
+    quarterId
 ) {
+
+    const year = selected(yearId);
+    const quarter = selected(quarterId);
+
     const matchesYear =
-        selectedYear === "all" ||
+        year === "all" ||
         (
-            dateInfo !== null &&
-            dateInfo !== undefined &&
-            String(dateInfo.year) === selectedYear
+            date &&
+            String(date.year) === year
         );
 
     const matchesQuarter =
-        selectedQuarter === "all" ||
+        quarter === "all" ||
         (
-            dateInfo !== null &&
-            dateInfo !== undefined &&
-            dateInfo.quarter === selectedQuarter
+            date &&
+            date.quarter === quarter
         );
 
     return matchesYear && matchesQuarter;
 }
 
 
-function populateYearFilter(
-    filterId,
-    opportunities,
-    dateField
+// ========================================
+// POPULATE YEAR DROPDOWNS
+// ========================================
+
+function populateYears(
+    id,
+    rows,
+    field
 ) {
-    const filter = document.getElementById(filterId);
 
-    if (!filter) {
-        return;
-    }
+    const select = el(id);
 
-    const previousSelection = filter.value;
+    const previous = select.value;
 
     const years = [
         ...new Set(
-            opportunities
-                .map(row => row[dateField])
-                .filter(date =>
-                    date !== null &&
-                    date !== undefined
+            rows
+                .map(row =>
+                    row[field]?.year
                 )
-                .map(date => date.year)
+                .filter(Boolean)
         )
     ].sort((a, b) => a - b);
 
-    filter.innerHTML = "";
+    select.replaceChildren(
 
-    const allOption = document.createElement("option");
+        new Option(
+            "All Years",
+            "all"
+        ),
 
-    allOption.value = "all";
-    allOption.textContent = "All Years";
-
-    filter.appendChild(allOption);
-
-    years.forEach(year => {
-        const option = document.createElement("option");
-
-        option.value = String(year);
-        option.textContent = String(year);
-
-        filter.appendChild(option);
-    });
-
-    const availableValues = [
-        ...filter.options
-    ].map(option => option.value);
-
-    filter.value =
-        availableValues.includes(previousSelection)
-            ? previousSelection
-            : "all";
-}
-
-
-function addChangeListener(id, handler) {
-    const element = document.getElementById(id);
-
-    if (element) {
-        element.addEventListener(
-            "change",
-            handler
-        );
-    }
-}
-
-
-// ========================================
-// COMMERCIAL IMPACT: PREPARE ACTIVITIES
-// ========================================
-
-function prepareActivities(rows) {
-    return rows
-        .filter(row => {
-
-            if (!isValidCommercialType(row)) {
-                return false;
-            }
-
-            if (isDNC(row["Subject"])) {
-                return false;
-            }
-
-            if (isPreSalesActivity(row["Subject"])) {
-                return false;
-            }
-
-            if (isExcludedReason(row["Reason"])) {
-                return false;
-            }
-
-            const assigned = row["Assigned"];
-
-            if (
-                !isDpcrFAS(assigned) &&
-                !isFoundationFAS(assigned)
-            ) {
-                return false;
-            }
-
-            if (
-                !String(
-                    row["Opportunity ID"] || ""
-                ).trim()
-            ) {
-                return false;
-            }
-
-            return getDateInfo(
-                row["Created Date"]
-            ) !== null;
-        })
-
-        .map(row => ({
-            ...row,
-
-            _demoDateInfo: getDateInfo(
-                row["Created Date"]
-            ),
-
-            _team: isDpcrFAS(
-                row["Assigned"]
+        ...years.map(year =>
+            new Option(
+                String(year),
+                String(year)
             )
-                ? "dpcr"
-                : "foundation"
-        }));
-}
+        )
+    );
 
+    const available = [
+        ...select.options
+    ].some(
+        option =>
+            option.value === previous
+    );
 
-// ========================================
-// GROUP ACTIVITIES BY OPPORTUNITY
-// ========================================
-
-function groupByOpportunity(activities) {
-    const groups = new Map();
-
-    activities.forEach(activity => {
-        const id = String(
-            activity["Opportunity ID"]
-        ).trim();
-
-        if (!groups.has(id)) {
-            groups.set(id, []);
-        }
-
-        groups.get(id).push(activity);
-    });
-
-    return groups;
+    select.value = available
+        ? previous
+        : "all";
 }
 
 
@@ -824,43 +500,42 @@ function groupByOpportunity(activities) {
 // SELECT MOST RECENT ACTIVITY
 // ========================================
 
-function selectMostRecent(activities) {
-    if (activities.length === 0) {
-        return null;
-    }
+function latest(rows) {
 
-    return activities.reduce(
-        (latest, current) => {
+    return rows.reduce(
+        (previous, current) => {
 
-            if (!latest) {
+            if (!previous) {
                 return current;
             }
 
-            const currentDate =
-                current._demoDateInfo.timestamp;
+            const currentTime =
+                current._activityDate.time;
 
-            const latestDate =
-                latest._demoDateInfo.timestamp;
+            const previousTime =
+                previous._activityDate.time;
 
-            if (currentDate > latestDate) {
+            if (currentTime > previousTime) {
                 return current;
             }
 
-            if (currentDate === latestDate) {
+            if (currentTime === previousTime) {
+
                 const currentID = String(
                     current["Activity ID"] || ""
                 );
 
-                const latestID = String(
-                    latest["Activity ID"] || ""
+                const previousID = String(
+                    previous["Activity ID"] || ""
                 );
 
-                if (currentID > latestID) {
+                if (currentID > previousID) {
                     return current;
                 }
             }
 
-            return latest;
+            return previous;
+
         },
         null
     );
@@ -871,341 +546,979 @@ function selectMostRecent(activities) {
 // COMMERCIAL IMPACT ATTRIBUTION
 // ========================================
 
-function selectActivityForTeam(
-    activities,
-    targetTeam
-) {
-    const dpcrActivities = activities.filter(
-        activity => activity._team === "dpcr"
-    );
+function prepareCommercial(rows) {
 
-    const foundationActivities = activities.filter(
-        activity => activity._team === "foundation"
-    );
+    const groups = new Map();
 
-    const latestActivity = selectMostRecent(activities);
+    rows.forEach(row => {
 
-    if (!latestActivity) {
-        return null;
-    }
-
-    const opportunityType =
-        getOpportunityType(latestActivity);
-
-    // Consumables:
-    // Each supporting team receives credit once.
-
-    if (opportunityType === "consumable") {
-        if (targetTeam === "dpcr") {
-            return selectMostRecent(dpcrActivities);
+        if (
+            ![
+                "instrument",
+                "consumable"
+            ].includes(type(row))
+        ) {
+            return;
         }
 
-        if (targetTeam === "foundation") {
-            return selectMostRecent(foundationActivities);
+        if (!row["Opportunity ID"]) {
+            return;
         }
 
-        return null;
-    }
+        if (!row["Created Date"]) {
+            return;
+        }
 
-    // Instrument opportunities.
+        if (
+            String(
+                row["Subject"] || ""
+            ).includes("DNC")
+        ) {
+            return;
+        }
 
-    const instrumentType =
-        latestActivity["Instrument Type"];
+        if (
+            /Pre-|pre-/.test(
+                row["Subject"] || ""
+            )
+        ) {
+            return;
+        }
 
-    const hasInstrumentType =
-        String(instrumentType || "").trim() !== "";
+        if (
+            exclusions.has(
+                row["Reason"]
+            )
+        ) {
+            return;
+        }
 
-    if (hasInstrumentType) {
-        const priorityTeam =
-            isQIAcuity(instrumentType)
+        const name = norm(
+            row["Assigned"]
+        );
+
+        const team =
+            dpcr.has(name)
                 ? "dpcr"
-                : "foundation";
+                : foundation.has(name)
+                    ? "foundation"
+                    : null;
 
-        const priorityActivities =
-            priorityTeam === "dpcr"
-                ? dpcrActivities
-                : foundationActivities;
-
-        if (priorityActivities.length > 0) {
-            return targetTeam === priorityTeam
-                ? selectMostRecent(priorityActivities)
-                : null;
-        }
-
-        // Fallback to whichever team supported it.
-
-        const fallbackTeam =
-            priorityTeam === "dpcr"
-                ? "foundation"
-                : "dpcr";
-
-        if (targetTeam !== fallbackTeam) {
-            return null;
-        }
-
-        return selectMostRecent(
-            fallbackTeam === "dpcr"
-                ? dpcrActivities
-                : foundationActivities
-        );
-    }
-
-    // Missing Instrument Type:
-    // Use most recent supporting team.
-
-    return latestActivity._team === targetTeam
-        ? latestActivity
-        : null;
-}
-
-
-// ========================================
-// DEDUPLICATE COMMERCIAL OPPORTUNITIES
-// ========================================
-
-function deduplicateOpportunities(
-    activities,
-    targetTeam
-) {
-    const groups = groupByOpportunity(activities);
-    const selectedOpportunities = [];
-
-    groups.forEach(opportunityActivities => {
-        const selected = selectActivityForTeam(
-            opportunityActivities,
-            targetTeam
+        const activityDate = dateInfo(
+            row["Created Date"]
         );
 
-        if (selected) {
-            selectedOpportunities.push({
-                ...selected,
-
-                _commercialDateInfo:
-                    getCommercialDateInfo(selected)
-            });
+        if (
+            !team ||
+            !activityDate
+        ) {
+            return;
         }
+
+        const activity = {
+            ...row,
+            _team: team,
+            _activityDate: activityDate
+        };
+
+        const id = row["Opportunity ID"];
+
+        if (!groups.has(id)) {
+            groups.set(id, []);
+        }
+
+        groups.get(id).push(activity);
     });
 
-    return selectedOpportunities;
-}
 
+    const result = [];
 
-// ========================================
-// COMMERCIAL IMPACT FILTERS
-// ========================================
+    groups.forEach(activities => {
 
-function matchesCommercialType(row) {
-    const selectedType = getSelectValue(
-        "opportunity-type-filter"
-    );
-
-    return (
-        selectedType === "all" ||
-        getOpportunityType(row) === selectedType
-    );
-}
-
-
-function getFilteredClosedOpportunities() {
-    const year = getSelectValue(
-        "closed-year-filter"
-    );
-
-    const quarter = getSelectValue(
-        "closed-quarter-filter"
-    );
-
-    return allOpportunities.filter(row =>
-        isClosed(row["Opportunity Stage"]) &&
-        matchesCommercialType(row) &&
-        matchesPeriod(
-            row._commercialDateInfo,
-            year,
-            quarter
-        )
-    );
-}
-
-
-function getFilteredOpenOpportunities() {
-    const year = getSelectValue(
-        "open-year-filter"
-    );
-
-    const quarter = getSelectValue(
-        "open-quarter-filter"
-    );
-
-    return allOpportunities.filter(row =>
-        isOpen(row["Opportunity Stage"]) &&
-        matchesCommercialType(row) &&
-        matchesPeriod(
-            row._commercialDateInfo,
-            year,
-            quarter
-        )
-    );
-}
-
-
-// ========================================
-// COMMERCIAL IMPACT KPI CALCULATIONS
-// ========================================
-
-function calculateClosedKPIs(opportunities) {
-    let enabledRevenue = 0;
-    let wins = 0;
-    let losses = 0;
-
-    opportunities.forEach(row => {
-        const stage = row["Opportunity Stage"];
-
-        if (isWon(stage)) {
-            enabledRevenue += parseNumber(
-                row["Amount (converted)"]
+        const dpcrActivities =
+            activities.filter(
+                activity =>
+                    activity._team === "dpcr"
             );
 
-            wins++;
+        const foundationActivities =
+            activities.filter(
+                activity =>
+                    activity._team === "foundation"
+            );
 
-        } else if (isLost(stage)) {
-            losses++;
+        const recent = latest(activities);
+
+        let chosen = null;
+
+        // Consumable opportunities:
+        // Credit dPCR when supported.
+
+        if (
+            type(recent) === "consumable"
+        ) {
+
+            chosen = latest(
+                dpcrActivities
+            );
+
+        } else {
+
+            const instrument = String(
+                recent["Instrument Type"] || ""
+            ).trim();
+
+            if (instrument) {
+
+                const isQIAcuity =
+                    qiacuity.has(
+                        instrument.toLowerCase()
+                    );
+
+                if (isQIAcuity) {
+
+                    chosen = latest(
+                        dpcrActivities
+                    );
+
+                } else {
+
+                    chosen =
+                        foundationActivities.length
+                            ? null
+                            : latest(dpcrActivities);
+                }
+
+            } else {
+
+                chosen =
+                    recent._team === "dpcr"
+                        ? recent
+                        : null;
+            }
         }
+
+        if (!chosen) {
+            return;
+        }
+
+        const opportunityStage =
+            chosen["Opportunity Stage"];
+
+        const commercialDate =
+            closed(opportunityStage)
+                ? (
+                    dateInfo(
+                        chosen[
+                            "Opportunity Won/Lost Date"
+                        ]
+                    ) ||
+                    dateInfo(
+                        chosen["Close Date"]
+                    )
+                )
+                : dateInfo(
+                    chosen["Close Date"]
+                );
+
+        result.push({
+            ...chosen,
+            _date: commercialDate
+        });
     });
 
-    const totalClosed = wins + losses;
-
-    return {
-        enabledRevenue,
-        wins,
-        losses,
-
-        winRate: totalClosed > 0
-            ? (wins / totalClosed) * 100
-            : 0
-    };
-}
-
-
-function calculateOpenKPIs(opportunities) {
-    let openPipeline = 0;
-    let weightedRevenue = 0;
-
-    opportunities.forEach(row => {
-        openPipeline += parseNumber(
-            row["Amount (converted)"]
-        );
-
-        weightedRevenue += parseNumber(
-            row["Expected Revenue (converted)"]
-        );
-    });
-
-    return {
-        openPipeline,
-        weightedRevenue
-    };
+    return result;
 }
 
 
 // ========================================
-// REFRESH COMMERCIAL IMPACT
+// GROWTH CREATION ATTRIBUTION
 // ========================================
 
-function refreshClosedSection() {
-    const opportunities =
-        getFilteredClosedOpportunities();
+function prepareGrowth(rows) {
 
-    const results =
-        calculateClosedKPIs(opportunities);
+    const byId = new Map();
 
-    setText(
+    rows.forEach(row => {
+
+        const id = row["Opportunity ID"];
+
+        if (!id) {
+            return;
+        }
+
+        if (
+            !dpcr.has(
+                norm(row["Created By"])
+            )
+        ) {
+            return;
+        }
+
+        if (
+            ![
+                "instrument",
+                "consumable",
+                "genomic service"
+            ].includes(type(row))
+        ) {
+            return;
+        }
+
+        byId.set(id, {
+
+            ...row,
+
+            _created: dateInfo(
+                row["Created Date"]
+            ),
+
+            _openDate: dateInfo(
+                row["Close Date"]
+            ),
+
+            _closedDate:
+                dateInfo(
+                    row["Opportunity Won/Lost Date"]
+                ) ||
+                dateInfo(
+                    row["Close Date"]
+                )
+        });
+    });
+
+    return [
+        ...byId.values()
+    ];
+}
+
+
+// ========================================
+// KPI CARD DEFINITIONS
+// ========================================
+
+// Each entry contains:
+// 1. Container ID
+// 2. KPI value ID
+// 3. KPI title
+// 4. Calculation definition
+// 5. Applicable filters
+
+const cards = [
+
+    [
+        "commercial-closed-cards",
         "closed-opportunity-count",
-        opportunities.length.toLocaleString("en-US")
-    );
+        "Closed Opportunities",
+        "Unique dPCR-attributed opportunities with Won or Lost stage.",
+        "Won/Lost Year and Quarter; Opportunity Type."
+    ],
 
-    setText(
+    [
+        "commercial-closed-cards",
         "enabled-revenue",
-        formatCurrency(results.enabledRevenue)
-    );
+        "Enabled Revenue",
+        "Sum of Amount (converted) for won, dPCR-attributed opportunities.",
+        "Won/Lost Year and Quarter; Opportunity Type."
+    ],
 
-    setText(
+    [
+        "commercial-closed-cards",
         "win-rate",
-        results.winRate.toFixed(1) + "%"
-    );
+        "WIN%",
+        "Won opportunities ÷ (Won + Lost opportunities) × 100.",
+        "Won/Lost Year and Quarter; Opportunity Type."
+    ],
 
-    console.log("--- CLOSED OPPORTUNITIES ---");
-    console.log("Closed opportunities:", opportunities.length);
-    console.log("Enabled Revenue:", results.enabledRevenue);
-    console.log("Wins:", results.wins);
-    console.log("Losses:", results.losses);
-    console.log("WIN%:", results.winRate);
-}
-
-
-function refreshOpenSection() {
-    const opportunities =
-        getFilteredOpenOpportunities();
-
-    const results =
-        calculateOpenKPIs(opportunities);
-
-    setText(
+    [
+        "commercial-open-cards",
         "open-opportunity-count",
-        opportunities.length.toLocaleString("en-US")
-    );
+        "Open Opportunities",
+        "Unique dPCR-attributed opportunities in an open sales stage.",
+        "Expected Close Year and Quarter; Opportunity Type."
+    ],
 
-    setText(
+    [
+        "commercial-open-cards",
         "open-pipeline",
-        formatCurrency(results.openPipeline)
-    );
+        "Open Pipeline",
+        "Sum of Amount (converted) for open opportunities.",
+        "Expected Close Year and Quarter; Opportunity Type."
+    ],
 
-    setText(
+    [
+        "commercial-open-cards",
         "weighted-revenue",
-        formatCurrency(results.weightedRevenue)
+        "Weighted Revenue",
+        "Sum of Expected Revenue (converted) for open opportunities.",
+        "Expected Close Year and Quarter; Opportunity Type."
+    ],
+
+    [
+        "growth-cards",
+        "growth-opportunities-created",
+        "Opportunities Created",
+        "Unique opportunities created by the six dPCR FAS members.",
+        "Created Year and Quarter; Opportunity Type."
+    ],
+
+    [
+        "growth-cards",
+        "growth-open-pipeline",
+        "Open Pipeline",
+        "Sum of Amount (converted) for open FAS-created opportunities, including PO received.",
+        "Expected Close Year and Quarter; Opportunity Type."
+    ],
+
+    [
+        "growth-cards",
+        "growth-revenue-won",
+        "Revenue Won",
+        "Sum of Amount (converted) for won FAS-created opportunities.",
+        "Won/Lost Year and Quarter; Opportunity Type."
+    ],
+
+    [
+        "growth-cards",
+        "growth-conversion-rate",
+        "Lead Pass Conversion Rate",
+        "Won opportunities from the selected created cohort ÷ all opportunities created in that cohort × 100. Open opportunities remain in the denominator.",
+        "Created Year and Quarter; Opportunity Type."
+    ],
+
+    [
+        "growth-cards",
+        "growth-win-rate",
+        "Opportunity Win Rate",
+        "Won opportunities ÷ (Won + Lost opportunities) × 100. Open opportunities are excluded.",
+        "Won/Lost Year and Quarter; Opportunity Type."
+    ]
+];
+
+
+// ========================================
+// GENERATE KPI CARDS AND TOOLTIPS
+// ========================================
+
+function buildCards() {
+
+    cards.forEach(
+        ([
+            container,
+            id,
+            title,
+            definition,
+            filters
+        ]) => {
+
+            const card =
+                document.createElement("article");
+
+            card.className =
+                "kpi-card" +
+                (
+                    id.includes("rate")
+                        ? " green"
+                        : ""
+                );
+
+            const label =
+                document.createElement("div");
+
+            label.className = "kpi-label";
+
+            const text =
+                document.createElement("span");
+
+            text.textContent = title;
+
+            const wrap =
+                document.createElement("span");
+
+            wrap.className = "info-wrap";
+
+            const button =
+                document.createElement("button");
+
+            button.type = "button";
+            button.className = "info-button";
+            button.textContent = "i";
+
+            button.setAttribute(
+                "aria-label",
+                "Definition of " + title
+            );
+
+            button.setAttribute(
+                "aria-expanded",
+                "false"
+            );
+
+            const tooltip =
+                document.createElement("span");
+
+            tooltip.className = "info-tooltip";
+
+            tooltip.id = "tip-" + id;
+
+            tooltip.textContent =
+                definition +
+                " Filters: " +
+                filters;
+
+            button.setAttribute(
+                "aria-describedby",
+                tooltip.id
+            );
+
+            // Open or close tooltip on click.
+
+            button.addEventListener(
+                "click",
+                () => {
+
+                    const shouldOpen =
+                        !wrap.classList.contains(
+                            "open"
+                        );
+
+                    document.querySelectorAll(
+                        ".info-wrap.open"
+                    ).forEach(item => {
+
+                        item.classList.remove(
+                            "open"
+                        );
+
+                        item.querySelector(
+                            "button"
+                        ).setAttribute(
+                            "aria-expanded",
+                            "false"
+                        );
+                    });
+
+                    wrap.classList.toggle(
+                        "open",
+                        shouldOpen
+                    );
+
+                    button.setAttribute(
+                        "aria-expanded",
+                        String(shouldOpen)
+                    );
+                }
+            );
+
+            wrap.append(
+                button,
+                tooltip
+            );
+
+            label.append(
+                text,
+                wrap
+            );
+
+            const value =
+                document.createElement("div");
+
+            value.className = "kpi-value";
+            value.id = id;
+            value.textContent = "…";
+
+            card.append(
+                label,
+                value
+            );
+
+            el(container).append(card);
+        }
+    );
+}
+
+
+// ========================================
+// CLOSE TOOLTIPS WHEN CLICKING OUTSIDE
+// ========================================
+
+document.addEventListener(
+    "click",
+    event => {
+
+        if (
+            event.target.closest(
+                ".info-wrap"
+            )
+        ) {
+            return;
+        }
+
+        document.querySelectorAll(
+            ".info-wrap.open"
+        ).forEach(item => {
+
+            item.classList.remove("open");
+
+            item.querySelector(
+                "button"
+            ).setAttribute(
+                "aria-expanded",
+                "false"
+            );
+        });
+    }
+);
+
+
+// ========================================
+// UPDATE KPI TEXT
+// ========================================
+
+function set(id, value) {
+
+    el(id).textContent = value;
+}
+
+
+// ========================================
+// COMMERCIAL IMPACT CALCULATIONS
+// ========================================
+
+function refreshCommercial() {
+
+    const byType = row =>
+
+        selected(
+            "opportunity-type-filter"
+        ) === "all" ||
+
+        type(row) === selected(
+            "opportunity-type-filter"
+        );
+
+
+    // Closed opportunities
+
+    const closedRows = commercial.filter(
+        row =>
+
+            closed(
+                row["Opportunity Stage"]
+            ) &&
+
+            byType(row) &&
+
+            period(
+                row._date,
+                "closed-year-filter",
+                "closed-quarter-filter"
+            )
     );
 
-    console.log("--- OPEN OPPORTUNITIES ---");
-    console.log("Open opportunities:", opportunities.length);
-    console.log("Open Pipeline:", results.openPipeline);
-    console.log("Weighted Revenue:", results.weightedRevenue);
-}
+
+    // Open opportunities
+
+    const openRows = commercial.filter(
+        row =>
+
+            opened(
+                row["Opportunity Stage"]
+            ) &&
+
+            byType(row) &&
+
+            period(
+                row._date,
+                "open-year-filter",
+                "open-quarter-filter"
+            )
+    );
 
 
-function refreshCommercialDashboard() {
-    refreshClosedSection();
-    refreshOpenSection();
+    const wins = closedRows.filter(
+        row =>
+            won(
+                row["Opportunity Stage"]
+            )
+    );
+
+    const losses = closedRows.filter(
+        row =>
+            lost(
+                row["Opportunity Stage"]
+            )
+    );
+
+
+    // Closed Opportunity Count
+
+    set(
+        "closed-opportunity-count",
+        count(closedRows.length)
+    );
+
+
+    // Enabled Revenue
+
+    const enabledRevenue = wins.reduce(
+        (total, row) =>
+
+            total + number(
+                row["Amount (converted)"]
+            ),
+
+        0
+    );
+
+    set(
+        "enabled-revenue",
+        money(enabledRevenue)
+    );
+
+
+    // WIN%
+
+    const winRate =
+        wins.length + losses.length > 0
+            ? (
+                wins.length /
+                (
+                    wins.length +
+                    losses.length
+                )
+            ) * 100
+            : 0;
+
+    set(
+        "win-rate",
+        pct(winRate)
+    );
+
+
+    // Open Opportunity Count
+
+    set(
+        "open-opportunity-count",
+        count(openRows.length)
+    );
+
+
+    // Open Pipeline
+
+    const openPipeline = openRows.reduce(
+        (total, row) =>
+
+            total + number(
+                row["Amount (converted)"]
+            ),
+
+        0
+    );
+
+    set(
+        "open-pipeline",
+        money(openPipeline)
+    );
+
+
+    // Weighted Revenue
+
+    const weightedRevenue = openRows.reduce(
+        (total, row) =>
+
+            total + number(
+                row["Expected Revenue (converted)"]
+            ),
+
+        0
+    );
+
+    set(
+        "weighted-revenue",
+        money(weightedRevenue)
+    );
 }
 
 
 // ========================================
-// LOAD COMMERCIAL IMPACT DATA
+// GROWTH CREATION CALCULATIONS
 // ========================================
 
-async function loadOpportunityData() {
-    try {
-        const response = await fetch(
-            "./data/opportunities.csv",
-            { cache: "no-store" }
+function refreshGrowth() {
+
+    // Shared Opportunity Type filter
+
+    const byType = row =>
+
+        selected(
+            "growth-type-filter"
+        ) === "all" ||
+
+        type(row) === selected(
+            "growth-type-filter"
         );
 
-        if (!response.ok) {
-            throw new Error(
-                "Could not load opportunities.csv. HTTP " +
-                response.status
-            );
-        }
 
-        const rows = parseCSV(
-            await response.text()
+    // ====================================
+    // CREATED COHORT
+    // ====================================
+
+    // Used for:
+    // Opportunities Created
+    // Lead Pass Conversion Rate
+
+    const cohort = growth.filter(
+        row =>
+
+            byType(row) &&
+
+            period(
+                row._created,
+                "growth-created-year-filter",
+                "growth-created-quarter-filter"
+            )
+    );
+
+
+    // ====================================
+    // OPEN OPPORTUNITIES
+    // ====================================
+
+    // Used for:
+    // Open Pipeline
+
+    const openRows = growth.filter(
+        row =>
+
+            byType(row) &&
+
+            growthOpen(row.Stage) &&
+
+            period(
+                row._openDate,
+                "growth-open-year-filter",
+                "growth-open-quarter-filter"
+            )
+    );
+
+
+    // ====================================
+    // CLOSED OPPORTUNITIES
+    // ====================================
+
+    // Used for:
+    // Revenue Won
+    // Opportunity Win Rate
+
+    const closedRows = growth.filter(
+        row =>
+
+            byType(row) &&
+
+            closed(row.Stage) &&
+
+            period(
+                row._closedDate,
+                "growth-closed-year-filter",
+                "growth-closed-quarter-filter"
+            )
+    );
+
+
+    // ====================================
+    // WON OPPORTUNITIES BY COHORT
+    // ====================================
+
+    const wonCohort = cohort.filter(
+        row =>
+            won(row.Stage)
+    );
+
+
+    // ====================================
+    // WON OPPORTUNITIES BY CLOSED DATE
+    // ====================================
+
+    const wonClosed = closedRows.filter(
+        row =>
+            won(row.Stage)
+    );
+
+
+    // ====================================
+    // KPI 1: OPPORTUNITIES CREATED
+    // ====================================
+
+    set(
+        "growth-opportunities-created",
+        count(cohort.length)
+    );
+
+
+    // ====================================
+    // KPI 2: OPEN PIPELINE
+    // ====================================
+
+    const openPipeline = openRows.reduce(
+        (total, row) =>
+
+            total + number(
+                row["Amount (converted)"]
+            ),
+
+        0
+    );
+
+    set(
+        "growth-open-pipeline",
+        money(openPipeline)
+    );
+
+
+    // ====================================
+    // KPI 3: REVENUE WON
+    // ====================================
+
+    const revenueWon = wonClosed.reduce(
+        (total, row) =>
+
+            total + number(
+                row["Amount (converted)"]
+            ),
+
+        0
+    );
+
+    set(
+        "growth-revenue-won",
+        money(revenueWon)
+    );
+
+
+    // ====================================
+    // KPI 4: LEAD PASS CONVERSION RATE
+    // ====================================
+
+    // Formula:
+    //
+    // Won Opportunities Created in Period
+    // -----------------------------------
+    // Total Opportunities Created in Period
+    //
+    // × 100
+    //
+    // Includes currently open opportunities
+    // in the denominator.
+
+    const leadPassConversionRate =
+        cohort.length > 0
+
+            ? (
+                wonCohort.length /
+                cohort.length
+            ) * 100
+
+            : 0;
+
+    set(
+        "growth-conversion-rate",
+        pct(leadPassConversionRate)
+    );
+
+
+    // ====================================
+    // KPI 5: OPPORTUNITY WIN RATE
+    // ====================================
+
+    // Formula:
+    //
+    // Won Opportunities
+    // -----------------------
+    // Won + Lost Opportunities
+    //
+    // × 100
+    //
+    // Uses Won/Lost Year and Quarter.
+    // Excludes open opportunities.
+
+    const opportunityWinRate =
+        closedRows.length > 0
+
+            ? (
+                wonClosed.length /
+                closedRows.length
+            ) * 100
+
+            : 0;
+
+    set(
+        "growth-win-rate",
+        pct(opportunityWinRate)
+    );
+}
+
+
+// ========================================
+// INITIALIZE DASHBOARD
+// ========================================
+
+async function initializeDashboard() {
+
+    // Generate KPI cards and tooltips.
+
+    buildCards();
+
+
+    // ====================================
+    // COMMERCIAL IMPACT FILTER LISTENERS
+    // ====================================
+
+    [
+        "opportunity-type-filter",
+        "closed-year-filter",
+        "closed-quarter-filter",
+        "open-year-filter",
+        "open-quarter-filter"
+    ].forEach(id => {
+
+        el(id).addEventListener(
+            "change",
+            refreshCommercial
         );
+    });
 
-        if (rows.length === 0) {
-            throw new Error(
-                "Commercial Impact CSV is empty."
-            );
-        }
 
-        const requiredColumns = [
+    // ====================================
+    // GROWTH CREATION FILTER LISTENERS
+    // ====================================
+
+    [
+        "growth-type-filter",
+        "growth-created-year-filter",
+        "growth-created-quarter-filter",
+        "growth-open-year-filter",
+        "growth-open-quarter-filter",
+        "growth-closed-year-filter",
+        "growth-closed-quarter-filter"
+    ].forEach(id => {
+
+        el(id).addEventListener(
+            "change",
+            refreshGrowth
+        );
+    });
+
+
+    // ====================================
+    // LOAD COMMERCIAL IMPACT CSV
+    // ====================================
+
+    const commercialTask = loadCSV(
+
+        "./data/opportunities.csv",
+
+        [
             "Opportunity ID",
             "Activity ID",
             "Assigned",
@@ -1219,401 +1532,51 @@ async function loadOpportunityData() {
             "Reason",
             "Amount (converted)",
             "Expected Revenue (converted)"
-        ];
+        ]
 
-        const missing = requiredColumns.filter(
-            column =>
-                !Object.prototype.hasOwnProperty.call(
-                    rows[0],
-                    column
-                )
-        );
+    ).then(rows => {
 
-        if (missing.length > 0) {
-            throw new Error(
-                "Missing Commercial Impact columns: " +
-                missing.join(", ")
-            );
-        }
+        commercial = prepareCommercial(rows);
 
-        const validActivities =
-            prepareActivities(rows);
-
-        allOpportunities =
-            deduplicateOpportunities(
-                validActivities,
-                "dpcr"
-            );
-
-        if (allOpportunities.length === 0) {
-            throw new Error(
-                "No opportunities matched dPCR attribution."
-            );
-        }
-
-        populateYearFilter(
+        populateYears(
             "closed-year-filter",
-            allOpportunities.filter(row =>
-                isClosed(row["Opportunity Stage"])
+
+            commercial.filter(
+                row =>
+                    closed(
+                        row["Opportunity Stage"]
+                    )
             ),
-            "_commercialDateInfo"
+
+            "_date"
         );
 
-        populateYearFilter(
+        populateYears(
             "open-year-filter",
-            allOpportunities.filter(row =>
-                isOpen(row["Opportunity Stage"])
-            ),
-            "_commercialDateInfo"
-        );
 
-        console.log(
-            "Commercial Impact unique opportunities:",
-            allOpportunities.length
-        );
-
-        refreshCommercialDashboard();
-
-    } catch (error) {
-        console.error(
-            "Commercial Impact error:",
-            error
-        );
-
-        [
-            "closed-opportunity-count",
-            "enabled-revenue",
-            "win-rate",
-            "open-opportunity-count",
-            "open-pipeline",
-            "weighted-revenue"
-        ].forEach(id => {
-            const element = document.getElementById(id);
-
-            if (element) {
-                element.textContent = "Data error";
-            }
-        });
-    }
-}
-
-
-// ========================================
-// GROWTH CREATION: PREPARE DATA
-// ========================================
-
-function prepareGrowthOpportunities(rows) {
-    const uniqueOpportunities = new Map();
-
-    rows.forEach(row => {
-        const id = String(
-            row["Opportunity ID"] || ""
-        ).trim();
-
-        const creator = normalizeFASName(
-            row["Created By"]
-        );
-
-        if (
-            !id ||
-            !dpcrFASNames.has(creator) ||
-            !isValidGrowthType(row)
-        ) {
-            return;
-        }
-
-        uniqueOpportunities.set(id, {
-            ...row,
-
-            _createdDateInfo: getDateInfo(
-                row["Created Date"]
+            commercial.filter(
+                row =>
+                    opened(
+                        row["Opportunity Stage"]
+                    )
             ),
 
-            _expectedCloseDateInfo: getDateInfo(
-                row["Close Date"]
-            ),
+            "_date"
+        );
 
-            // Actual Won/Lost date, with Close Date fallback.
-            _wonLostDateInfo:
-                getDateInfo(
-                    row["Opportunity Won/Lost Date"]
-                ) ||
-                getDateInfo(
-                    row["Close Date"]
-                )
-        });
+        refreshCommercial();
     });
 
-    return [...uniqueOpportunities.values()];
-}
 
+    // ====================================
+    // LOAD GROWTH CREATION CSV
+    // ====================================
 
-// ========================================
-// GROWTH CREATION: SHARED TYPE FILTER
-// ========================================
+    const growthTask = loadCSV(
 
-function matchesGrowthType(row) {
-    const selectedType = getSelectValue(
-        "growth-type-filter"
-    );
+        "./data/growth_creation.csv",
 
-    return (
-        selectedType === "all" ||
-        getOpportunityType(row) === selectedType
-    );
-}
-
-
-// ========================================
-// GROWTH CREATION: CREATED COUNT
-// ========================================
-
-// Filters:
-// Created Year
-// Created Quarter
-// Opportunity Type
-
-function getFilteredGrowthCreatedOpportunities() {
-    const year = getSelectValue(
-        "growth-created-year-filter"
-    );
-
-    const quarter = getSelectValue(
-        "growth-created-quarter-filter"
-    );
-
-    return allGrowthOpportunities.filter(row =>
-        matchesGrowthType(row) &&
-        matchesPeriod(
-            row._createdDateInfo,
-            year,
-            quarter
-        )
-    );
-}
-
-
-function refreshGrowthCreatedCount() {
-    const opportunities =
-        getFilteredGrowthCreatedOpportunities();
-
-    setText(
-        "growth-opportunities-created",
-        opportunities.length.toLocaleString("en-US")
-    );
-
-    console.log(
-        "Growth Creation opportunities created:",
-        opportunities.length
-    );
-}
-
-
-// ========================================
-// GROWTH CREATION: OPEN PIPELINE
-// ========================================
-
-// Filters:
-// Expected Close Year
-// Expected Close Quarter
-// Opportunity Type
-//
-// Created Year/Quarter do NOT affect pipeline.
-
-function getFilteredGrowthOpenOpportunities() {
-    const year = getSelectValue(
-        "growth-open-year-filter"
-    );
-
-    const quarter = getSelectValue(
-        "growth-open-quarter-filter"
-    );
-
-    return allGrowthOpportunities.filter(row =>
-        isGrowthOpen(row["Stage"]) &&
-        matchesGrowthType(row) &&
-        matchesPeriod(
-            row._expectedCloseDateInfo,
-            year,
-            quarter
-        )
-    );
-}
-
-
-function refreshGrowthOpenPipeline() {
-    const opportunities =
-        getFilteredGrowthOpenOpportunities();
-
-    const openPipeline = opportunities.reduce(
-        (total, row) =>
-            total + parseNumber(
-                row["Amount (converted)"]
-            ),
-        0
-    );
-
-    setText(
-        "growth-open-pipeline",
-        formatCurrency(openPipeline)
-    );
-
-    console.log("--- GROWTH CREATION OPEN PIPELINE ---");
-    console.log("Open opportunities:", opportunities.length);
-    console.log("Open Pipeline:", openPipeline);
-}
-
-
-// ========================================
-// GROWTH CREATION: CLOSED FILTERS
-// ========================================
-
-// Filters:
-// Won/Lost Year
-// Won/Lost Quarter
-// Opportunity Type
-//
-// Applies to Revenue Won and Conversion Rate.
-
-function getFilteredGrowthClosedOpportunities() {
-    const year = getSelectValue(
-        "growth-closed-year-filter"
-    );
-
-    const quarter = getSelectValue(
-        "growth-closed-quarter-filter"
-    );
-
-    return allGrowthOpportunities.filter(row =>
-        isClosed(row["Stage"]) &&
-        matchesGrowthType(row) &&
-        matchesPeriod(
-            row._wonLostDateInfo,
-            year,
-            quarter
-        )
-    );
-}
-
-
-// ========================================
-// GROWTH CREATION: REVENUE WON
-// ========================================
-
-function refreshGrowthRevenueWon() {
-    const opportunities =
-        getFilteredGrowthClosedOpportunities();
-
-    const revenueWon = opportunities
-        .filter(row =>
-            isWon(row["Stage"])
-        )
-        .reduce(
-            (total, row) =>
-                total + parseNumber(
-                    row["Amount (converted)"]
-                ),
-            0
-        );
-
-    setText(
-        "growth-revenue-won",
-        formatCurrency(revenueWon)
-    );
-
-    console.log(
-        "Growth Creation Revenue Won:",
-        revenueWon
-    );
-}
-
-
-// ========================================
-// GROWTH CREATION: CONVERSION RATE
-// ========================================
-
-// Conversion = Won / (Won + Lost)
-//
-// PO received remains Open and is excluded
-// from the conversion denominator.
-
-function refreshGrowthConversionRate() {
-    const opportunities =
-        getFilteredGrowthClosedOpportunities();
-
-    const wins = opportunities.filter(row =>
-        isWon(row["Stage"])
-    ).length;
-
-    const losses = opportunities.filter(row =>
-        isLost(row["Stage"])
-    ).length;
-
-    const totalClosed = wins + losses;
-
-    const conversionRate =
-        totalClosed > 0
-            ? (wins / totalClosed) * 100
-            : 0;
-
-    setText(
-        "growth-conversion-rate",
-        conversionRate.toFixed(1) + "%"
-    );
-
-    console.log("--- GROWTH CREATION CONVERSION ---");
-    console.log("Wins:", wins);
-    console.log("Losses:", losses);
-    console.log("Conversion Rate:", conversionRate);
-}
-
-
-// ========================================
-// REFRESH GROWTH CREATION
-// ========================================
-
-function refreshGrowthClosedSection() {
-    refreshGrowthRevenueWon();
-    refreshGrowthConversionRate();
-}
-
-
-function refreshGrowthCreation() {
-    refreshGrowthCreatedCount();
-    refreshGrowthOpenPipeline();
-    refreshGrowthClosedSection();
-}
-
-
-// ========================================
-// LOAD GROWTH CREATION DATA
-// ========================================
-
-async function loadGrowthCreationData() {
-    try {
-        const response = await fetch(
-            "./data/growth_creation.csv",
-            { cache: "no-store" }
-        );
-
-        if (!response.ok) {
-            throw new Error(
-                "Could not load growth_creation.csv. HTTP " +
-                response.status
-            );
-        }
-
-        const rows = parseCSV(
-            await response.text()
-        );
-
-        if (rows.length === 0) {
-            throw new Error(
-                "Growth Creation CSV is empty."
-            );
-        }
-
-        const requiredColumns = [
+        [
             "Created By",
             "Opportunity ID",
             "Opportunity Type",
@@ -1622,209 +1585,172 @@ async function loadGrowthCreationData() {
             "Close Date",
             "Opportunity Won/Lost Date",
             "Amount (converted)"
-        ];
+        ]
 
-        const missing = requiredColumns.filter(
-            column =>
-                !Object.prototype.hasOwnProperty.call(
-                    rows[0],
-                    column
-                )
-        );
+    ).then(rows => {
 
-        if (missing.length > 0) {
-            throw new Error(
-                "Missing Growth Creation columns: " +
-                missing.join(", ")
-            );
-        }
+        growth = prepareGrowth(rows);
 
-        allGrowthOpportunities =
-            prepareGrowthOpportunities(rows);
 
-        if (allGrowthOpportunities.length === 0) {
-            throw new Error(
-                "No Growth Creation opportunities matched."
-            );
-        }
+        // Created Year dropdown
 
-        // Created Year dropdown:
-        // All eligible FAS-created opportunities.
-
-        populateYearFilter(
+        populateYears(
             "growth-created-year-filter",
-            allGrowthOpportunities,
-            "_createdDateInfo"
+            growth,
+            "_created"
         );
 
-        // Expected Close Year dropdown:
-        // Open opportunities only.
 
-        populateYearFilter(
+        // Expected Close Year dropdown
+
+        populateYears(
             "growth-open-year-filter",
-            allGrowthOpportunities.filter(row =>
-                isGrowthOpen(row["Stage"])
+
+            growth.filter(
+                row =>
+                    growthOpen(row.Stage)
             ),
-            "_expectedCloseDateInfo"
+
+            "_openDate"
         );
 
-        // Won/Lost Year dropdown:
-        // Closed opportunities only.
 
-        populateYearFilter(
+        // Won/Lost Year dropdown
+
+        populateYears(
             "growth-closed-year-filter",
-            allGrowthOpportunities.filter(row =>
-                isClosed(row["Stage"])
+
+            growth.filter(
+                row =>
+                    closed(row.Stage)
             ),
-            "_wonLostDateInfo"
+
+            "_closedDate"
         );
 
-        console.log("--- GROWTH CREATION ---");
-        console.log(
-            "Unique Growth Creation opportunities:",
-            allGrowthOpportunities.length
-        );
 
-        refreshGrowthCreation();
+        refreshGrowth();
+    });
 
-    } catch (error) {
-        console.error(
-            "Growth Creation error:",
-            error
-        );
 
+    // ====================================
+    // HANDLE DATA LOADING RESULTS
+    // ====================================
+
+    const results = await Promise.allSettled(
         [
-            "growth-opportunities-created",
-            "growth-open-pipeline",
-            "growth-revenue-won",
-            "growth-conversion-rate"
-        ].forEach(id => {
-            const element = document.getElementById(id);
+            commercialTask,
+            growthTask
+        ]
+    );
 
-            if (element) {
-                element.textContent = "Data error";
-            }
-        });
+    const failures = results.filter(
+        result =>
+            result.status === "rejected"
+    );
+
+    if (failures.length) {
+
+        el("dashboard-status").textContent =
+            failures
+                .map(
+                    result =>
+                        result.reason.message
+                )
+                .join(" | ");
+
+    } else {
+
+        console.log(
+            "Loaded Commercial Impact and Growth Creation datasets."
+        );
     }
 }
 
 
 // ========================================
-// INITIALIZE DASHBOARD
+// PASSWORD HASH
 // ========================================
 
-function initializeDashboard() {
+async function hash(text) {
 
-    // ====================================
-    // COMMERCIAL IMPACT FILTERS
-    // ====================================
-
-    addChangeListener(
-        "opportunity-type-filter",
-        refreshCommercialDashboard
+    const data = new TextEncoder().encode(
+        text
     );
 
-    addChangeListener(
-        "closed-year-filter",
-        refreshClosedSection
+    const buffer = await crypto.subtle.digest(
+        "SHA-256",
+        data
     );
 
-    addChangeListener(
-        "closed-quarter-filter",
-        refreshClosedSection
-    );
-
-    addChangeListener(
-        "open-year-filter",
-        refreshOpenSection
-    );
-
-    addChangeListener(
-        "open-quarter-filter",
-        refreshOpenSection
-    );
-
-
-    // ====================================
-    // GROWTH CREATION FILTERS
-    // ====================================
-
-    // Created Year/Quarter:
-    // Opportunities Created only.
-
-    addChangeListener(
-        "growth-created-year-filter",
-        refreshGrowthCreatedCount
-    );
-
-    addChangeListener(
-        "growth-created-quarter-filter",
-        refreshGrowthCreatedCount
-    );
-
-
-    // Opportunity Type:
-    // All four Growth Creation KPIs.
-
-    addChangeListener(
-        "growth-type-filter",
-        refreshGrowthCreation
-    );
-
-
-    // Expected Close Year/Quarter:
-    // Open Pipeline only.
-
-    addChangeListener(
-        "growth-open-year-filter",
-        refreshGrowthOpenPipeline
-    );
-
-    addChangeListener(
-        "growth-open-quarter-filter",
-        refreshGrowthOpenPipeline
-    );
-
-
-    // Won/Lost Year/Quarter:
-    // Revenue Won + Conversion Rate only.
-
-    addChangeListener(
-        "growth-closed-year-filter",
-        refreshGrowthClosedSection
-    );
-
-    addChangeListener(
-        "growth-closed-quarter-filter",
-        refreshGrowthClosedSection
-    );
-
-
-    // ====================================
-    // LOAD BOTH SALESFORCE DATASETS
-    // ====================================
-
-    loadOpportunityData();
-
-    loadGrowthCreationData();
+    return [
+        ...new Uint8Array(buffer)
+    ]
+        .map(
+            byte =>
+                byte.toString(16).padStart(2, "0")
+        )
+        .join("");
 }
 
 
 // ========================================
-// START LOGIN ONLY
+// LOGIN
 // ========================================
 
-// The CSV files are not requested by
-// this JavaScript until successful login.
-//
-// This is NOT secure server-side access
-// control for public GitHub Pages files.
+el("login-form").addEventListener(
+    "submit",
 
-if (document.readyState === "loading") {
-    document.addEventListener(
-        "DOMContentLoaded",
-        initializeLogin
-    );
-} else {
-    initializeLogin();
-}
+    async event => {
+
+        event.preventDefault();
+
+        const input = el(
+            "dashboard-password"
+        );
+
+        const error = el(
+            "login-error"
+        );
+
+        try {
+
+            const enteredHash = await hash(
+                input.value
+            );
+
+            const valid =
+                enteredHash === PASSWORD_HASH;
+
+            input.value = "";
+
+            if (!valid) {
+
+                error.textContent =
+                    "Incorrect password.";
+
+                error.hidden = false;
+
+                input.focus();
+
+                return;
+            }
+
+            error.hidden = true;
+
+            el("login-screen").hidden = true;
+
+            el("dashboard-content").hidden = false;
+
+            await initializeDashboard();
+
+        } catch (errorObject) {
+
+            error.textContent =
+                "Unable to sign in: " +
+                errorObject.message;
+
+            error.hidden = false;
+        }
+    }
+);
